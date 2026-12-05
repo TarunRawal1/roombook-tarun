@@ -11,7 +11,19 @@ def test_list_bookings_for_room(client):
     res = client.get("/bookings", params={"date": "2026-12-07", "room_id": 3})
     assert [b["title"] for b in res.json()] == ["Standup sync", "Retro"]
 
-
+def test_back_to_back_booking_is_allowed(client):
+    res = client.post(
+        "/bookings",
+        json={
+            "room_id": 1,
+            "creator_id": 1,
+            "attendee_ids": [1],
+            "start": "2026-12-07T11:30:00",
+            "end": "2026-12-07T12:00:00",
+        },
+    )
+    assert res.status_code == 201
+    
 def test_create_booking(client):
     res = client.post(
         "/bookings",
