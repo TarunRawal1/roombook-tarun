@@ -1,8 +1,9 @@
 from datetime import date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select,text
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from ..db import get_db
 from ..models import Booking, Room, User
@@ -33,6 +34,7 @@ def list_bookings(
 
 @router.post("", response_model=BookingOut, status_code=201)
 def create_booking(payload: BookingIn, db: Session = Depends(get_db)):
+    db.execute(text("BEGIN IMMEDIATE"))
     room = db.get(Room, payload.room_id)
     if room is None:
         raise HTTPException(status_code=404, detail="Room not found")
@@ -47,8 +49,11 @@ def create_booking(payload: BookingIn, db: Session = Depends(get_db)):
     existing = db.scalars(select(Booking).where(Booking.room_id == room.id)).all()
     for other in existing:
         if overlaps(other.start, other.end, payload.start, payload.end):
-            raise HTTPException(status_code=409, detail="Room is already booked for that time")
-
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="Room is already booked for that time"
+            )
     booking = Booking(
         room_id=room.id,
         creator_id=payload.creator_id,
@@ -58,6 +63,21 @@ def create_booking(payload: BookingIn, db: Session = Depends(get_db)):
         attendees=list(attendees),
     )
     db.add(booking)
-    db.commit()
-    db.refresh(booking)
+
+    try:
+        db.commit()
+        db.refresh(booking)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Booking conflict"
+        )
+    except OperationalError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Database is busy. Please retry the booking."
+        )
+
     return booking
