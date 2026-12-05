@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime,date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -55,3 +55,24 @@ class BookingOut(BaseModel):
     attendees: list[UserOut]
     start: datetime
     end: datetime
+
+
+class BookingReq(BaseModel):
+    date: date
+    attendee_ids: list[int] = Field(default_factory=list)
+    duration_minutes: int= Field(ge=15,le=240)
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def validate_duration(cls,value):
+        if value % 15 != 0:
+            raise ValueError("Duration must be a multiple of 15 minutes")
+        return value
+
+class SuggestedSlot(BaseModel):
+    start: datetime
+    end: datetime
+
+
+class SlotSuggestOut(BaseModel):
+    suggestions: list[SuggestedSlot]
