@@ -45,7 +45,7 @@ def suggest_room(
     payload: BookingReq,
     db: Session = Depends(get_db)
 ):
-    # 1. Check whether room exists
+
     room = db.get(Room, room_id)
 
     if room is None:
@@ -54,7 +54,6 @@ def suggest_room(
             detail="Room not found"
         )
 
-    # 2. Fetch selected attendees
     attendee_ids = set(payload.attendee_ids)
 
     attendees = db.scalars(
@@ -70,21 +69,21 @@ def suggest_room(
         Booking.attendees.any(User.id.in_(attendee_ids))
     )).all()
 
-    # 3. Check whether all attendees exist
+    
     if len(attendees) != len(attendee_ids):
         raise HTTPException(
             status_code=400,
             detail="Unknown attendee"
         )
 
-    # 4. Check room capacity
+    
     if len(attendee_ids) > room.capacity:
         raise HTTPException(
             status_code=400,
             detail="Room capacity exceeded"
         )
 
-    # 5. Check intern restriction
+    
     if room.name == "Board Room" and any(
         user.role == "intern" for user in attendees
     ):
@@ -92,9 +91,6 @@ def suggest_room(
             status_code=400,
             detail="Interns cannot book the Board Room"
         )
-
-    # Scheduling logic will come next
-   
 
     room_bookings = db.scalars(
         select(Booking).where(

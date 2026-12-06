@@ -1,14 +1,7 @@
-
 import { useEffect, useState } from "react";
-import {
-  getRooms,
-  getUsers,
-  suggestSlots,
-  createBooking
-} from "../api.js";
+import { getRooms, getUsers, suggestSlots, createBooking } from "../api.js";
 
 export default function FindSlot({ onBookingSuccess }) {
-
   // Form states
   const [roomId, setRoomId] = useState("");
   const [creatorId, setCreatorId] = useState("");
@@ -33,12 +26,11 @@ export default function FindSlot({ onBookingSuccess }) {
 
         const [roomsData, usersData] = await Promise.all([
           getRooms(),
-          getUsers()
+          getUsers(),
         ]);
 
         setRooms(roomsData);
         setUsers(usersData);
-
       } catch (err) {
         setError(err.message);
       } finally {
@@ -49,7 +41,6 @@ export default function FindSlot({ onBookingSuccess }) {
     fetchData();
   }, []);
 
-  // Find available slots
   async function handleFindSlots() {
     try {
       setSuggestionLoading(true);
@@ -59,11 +50,10 @@ export default function FindSlot({ onBookingSuccess }) {
       const data = await suggestSlots(roomId, {
         date: date,
         attendee_ids: attendeeIds,
-        duration_minutes: duration
+        duration_minutes: duration,
       });
 
       setSuggestions(data.suggestions);
-
     } catch (err) {
       setError(err.message);
     } finally {
@@ -71,7 +61,6 @@ export default function FindSlot({ onBookingSuccess }) {
     }
   }
 
-  // Book selected slot
   async function handleBookSlot(slot) {
     try {
       await createBooking({
@@ -80,7 +69,7 @@ export default function FindSlot({ onBookingSuccess }) {
         title: "Meeting",
         attendee_ids: attendeeIds,
         start: slot.start,
-        end: slot.end
+        end: slot.end,
       });
 
       alert("Meeting booked successfully!");
@@ -88,7 +77,6 @@ export default function FindSlot({ onBookingSuccess }) {
       onBookingSuccess();
 
       await handleFindSlots();
-
     } catch (err) {
       if (err.status === 409) {
         alert("This slot is no longer available. Finding new slots...");
@@ -103,7 +91,6 @@ export default function FindSlot({ onBookingSuccess }) {
     <section className="card">
       <h2>Find a Slot</h2>
 
-      {/* Room selection */}
       <div>
         <label>Select Room</label>
 
@@ -124,7 +111,6 @@ export default function FindSlot({ onBookingSuccess }) {
         </select>
       </div>
 
-      {/* Creator selection */}
       <div>
         <label>Select Booking Creator</label>
 
@@ -147,17 +133,16 @@ export default function FindSlot({ onBookingSuccess }) {
         </select>
       </div>
 
-      {/* Attendee selection */}
       <div>
         <label>Select Attendees</label>
 
         <select
           multiple
           value={attendeeIds}
+          size={5}
           onChange={(e) => {
-            const selectedIds = Array.from(
-              e.target.selectedOptions,
-              (option) => Number(option.value)
+            const selectedIds = Array.from(e.target.selectedOptions, (option) =>
+              Number(option.value),
             );
 
             setAttendeeIds(selectedIds);
@@ -174,7 +159,6 @@ export default function FindSlot({ onBookingSuccess }) {
         </select>
       </div>
 
-      {/* Date selection */}
       <div>
         <label>Select Date</label>
 
@@ -188,7 +172,6 @@ export default function FindSlot({ onBookingSuccess }) {
         />
       </div>
 
-      {/* Duration selection */}
       <div>
         <label>Meeting Duration</label>
 
@@ -208,7 +191,6 @@ export default function FindSlot({ onBookingSuccess }) {
         </select>
       </div>
 
-      {/* Find slots button */}
       <button
         onClick={handleFindSlots}
         disabled={!roomId || !creatorId || suggestionLoading || loading}
@@ -216,32 +198,29 @@ export default function FindSlot({ onBookingSuccess }) {
         {suggestionLoading ? "Finding slots..." : "Find Available Slots"}
       </button>
 
-      {/* Display errors */}
       {error && <p className="error">{error}</p>}
 
-      {/* Display suggestions */}
       {suggestions.map((slot, index) => (
         <div key={index} className="card">
           <h4>Suggestion {index + 1}</h4>
 
           <p>
-            Start: {new Date(slot.start).toLocaleTimeString("en-IN", {
+            Start:{" "}
+            {new Date(slot.start).toLocaleTimeString("en-IN", {
               hour: "2-digit",
-              minute: "2-digit"
+              minute: "2-digit",
             })}
           </p>
 
           <p>
-            End: {new Date(slot.end).toLocaleTimeString("en-IN", {
+            End:{" "}
+            {new Date(slot.end).toLocaleTimeString("en-IN", {
               hour: "2-digit",
-              minute: "2-digit"
+              minute: "2-digit",
             })}
           </p>
 
-          <button
-            onClick={() => handleBookSlot(slot)}
-            disabled={!creatorId}
-          >
+          <button onClick={() => handleBookSlot(slot)} disabled={!creatorId}>
             Book This Slot
           </button>
         </div>
@@ -250,7 +229,6 @@ export default function FindSlot({ onBookingSuccess }) {
       {!suggestionLoading && suggestions.length === 0 && (
         <p>No suggestions available. Find a slot to see availability.</p>
       )}
-
     </section>
   );
 }
