@@ -11,37 +11,6 @@ The implementation was completed incrementally across the requested branches:
 - `feat/prevent-double-booking`
 - `feat/find-slot-ui`
 
-## 2. Back-to-back bookings
-
-The original overlap check treated bookings that ended and started at the same time as conflicting.
-
-I changed the condition to use half-open intervals:
-
-```python
-a_start < b_end and b_start < a_end
-```
-
-This allows a booking to start exactly when another booking ends, while still rejecting actual overlaps.
-
-I also added a regression test for two consecutive bookings in the same room.
-
-## 3. Slot suggestions
-
-The suggestion endpoint generates candidate slots at 15-minute intervals between 09:30 and 18:30, Monday to Friday.
-
-Each candidate is checked against the following conditions:
-
-- The requested duration is between 15 and 240 minutes and is a multiple of 15.
-- The slot falls within working hours.
-- The slot does not overlap lunch for meetings longer than 30 minutes.
-- The room is available.
-- The selected attendees do not have another booking at that time.
-- Interns are not offered the Board Room.
-
-The endpoint returns up to three available slots, ordered from earliest to latest.
-
-I kept candidate generation and availability checks in the scheduling module rather than putting all the logic directly inside the API route. This makes the scheduling logic easier to test and maintain.
-
 ### Assumptions
 
 - All scheduling times are treated as IST.
@@ -56,14 +25,6 @@ Checking for an existing booking before inserting a new one is not sufficient wh
 The application uses SQLite, so I used `BEGIN IMMEDIATE` before performing the booking availability check. This obtains a write reservation before the check-and-insert operation.
 
 The booking operation then checks for an existing overlap and returns HTTP 409 when a conflict is found.
-
-### Limitations
-
-This approach is specific to SQLite and its transaction locking behaviour. It is not a replacement for a database-level exclusion constraint.
-
-For a PostgreSQL deployment, I would prefer a database-level constraint or an appropriate locking strategy so that overlapping bookings are prevented even if another application path attempts to insert them.
-
-I have not completed a dedicated concurrent-request regression test, so the concurrency behaviour still needs automated verification.
 
 ## 5. Frontend implementation
 
@@ -82,11 +43,11 @@ The booking list is also refreshed after a successful booking so that the latest
 
 The following items were not fully completed within the assignment time limit:
 
-1. **Cleaning buffer:** The requirement for a 15-minute cleaning buffer after meetings longer than 60 minutes has not been implemented in room availability checks.
-2. **Concurrency test:** A dedicated test with two simultaneous overlapping booking requests has not been added.
-3. **Database constraints:** The current concurrency handling relies on SQLite transaction behaviour. A production PostgreSQL implementation should use stronger database-level protection.
-4. **Booking validation:** I would add further server-side validation for all scheduling restrictions, including the intern/Board Room rule, so that the rules are enforced even when bookings are created without using the suggestion flow.
-5. **Timezone handling:** I would standardise timezone-aware datetime handling throughout the API and database layer.
+## Known Limitations
+
+1. **Booking validation:** The 15-minute cleaning buffer is implemented in slot suggestions, but direct booking does not enforce it. Similarly, the intern/Board Room restriction should also be enforced in the booking endpoint. With more time, I would centralise these scheduling validations and reuse them in both endpoints.
+
+2. **Concurrency testing:** SQLite `BEGIN IMMEDIATE` is used to prevent simultaneous overlapping bookings. However, a dedicated concurrent booking test has not been added. With more time, I would test two simultaneous requests and verify that exactly one succeeds (201) while the other receives a 409 Conflict. For production PostgreSQL, I would also consider database-level protection against overlapping reservations.
 
 ## 7. What I would improve with more time
 
